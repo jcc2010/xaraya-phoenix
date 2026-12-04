@@ -6,7 +6,9 @@
  * Prints the port it listens on (127.0.0.1, random port), reads one request, writes it to options.transcript and
  * answers. Options: tls (serve TLS with cert and key), mode: "ok" (200 with Content-Length, then the connection is
  * held open), "drip" (headers one byte every 200 ms, never finished), "interim" (a 100 Continue before the 200),
- * "short" (Content-Length 100, two bytes, then close), "chunked" (a chunked body).
+ * "short" (Content-Length 100, two bytes, then close), "chunked" (a chunked body), "chunked-open" (a chunked body
+ * sent in pieces that split the size lines and CRLFs, then the connection is held open), "chunked-cut" (a chunk
+ * that ends early, then close), "raw" (options.response as given, then close), "not-modified" (304 with a Content-Length but no body, then held open).
  */
 
 declare(strict_types=1);
@@ -55,6 +57,23 @@ switch ($options['mode'] ?? 'ok') {
         break;
     case 'chunked':
         fwrite($client, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 3\r\n\r\n4;ext=1\r\n{\"ok\r\n7\r\n\":true}\r\n0\r\n\r\n");
+        break;
+    case 'chunked-open':
+        foreach (["HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n", "4\r", "\n{\"ok\r", "\n7", "\r\n\":true}\r", "\n0\r\n", "\r\n"] as $piece) {
+            fwrite($client, $piece);
+            usleep(50_000);
+        }
+        sleep(5); // a server that keeps the connection open; the last chunk must end the read
+        break;
+    case 'raw':
+        fwrite($client, (string) $options['response']);
+        break;
+    case 'chunked-cut':
+        fwrite($client, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nab");
+        break;
+    case 'not-modified':
+        fwrite($client, "HTTP/1.1 304 Not Modified\r\nETag: \"v1\"\r\nContent-Length: " . strlen($body) . "\r\n\r\n");
+        sleep(5); // a 304 has no body, whatever Content-Length says
         break;
     default:
         fwrite($client, "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nContent-Length: " . strlen($body) . "\r\n\r\n{$body}");

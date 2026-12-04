@@ -6,6 +6,15 @@
   RSS and pages serve the local copies.
 - Fetches (sync and media) run on Phoenix's own HTTP/1.0 client, so the time limit also covers a server that sends
   its headers slowly. NAT64 local-use, Teredo and 6to4-relay addresses are refused as well.
+  - A 304 or 204 reply ends at its headers, even with a `Content-Length`, and the last chunk of a chunked reply
+    ends the read, so neither waits for the server to close the connection. Chunked bodies are decoded strictly and in
+    linear time.
+  - An empty read over TLS no longer counts as the end of the response.
+  - Spaces and non-ASCII characters in a URL's path are percent-encoded instead of refused.
+  - When a host has several addresses, each is tried in turn until one connects.
+- Inline images: a protocol-relative `src` (`//host/x.png`) is localized as https. A tag whose attributes a browser
+  could read differently from Phoenix's scanner is left as it is, and so is an `<img` inside another tag's attribute,
+  a comment or a `<script>`. Only `content_html` and the Athena comment are rewritten, not every text field.
 
 ## 3.0.0 *Cyclops* (2026-10-23)
 

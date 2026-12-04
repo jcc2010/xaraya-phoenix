@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xaraya\Tests\Module\Blog\Source;
 
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Xaraya\Module\Blog\Source\FetchResult;
@@ -270,8 +271,44 @@ final class StreamFetcherTest extends TestCase
     public function testRefusesControlCharactersInThePath(): void
     {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('the path contains spaces or control characters');
+        $this->expectExceptionMessage('the URL contains control characters');
         self::fetcher()->get("http://127.0.0.1:1/a b\r\nX-Injected: 1");
+    }
+
+    public function testPercentEncodesSpacesAndNonAsciiInThePath(): void
+    {
+        $port = $this->raw(['mode' => 'ok']);
+        self::fetcher()->get("http://127.0.0.1:{$port}/a b/caf\u{e9}.jpg?q=x y");
+        self::assertStringStartsWith('GET /a%20b/caf%C3%A9.jpg?q=x%20y HTTP/1.0', (string) file_get_contents($this->rawDir . '/request.txt'));
+    }
+
+    public function testNotModifiedHasNoBodyWhateverContentLengthSays(): void
+    {
+        $port = $this->raw(['mode' => 'not-modified']);
+        $began = microtime(true);
+        $result = self::fetcher()->get("http://127.0.0.1:{$port}/", '"v1"');
+        self::assertLessThan(2.0, microtime(true) - $began, 'a 304 must not wait for a body');
+        self::assertSame(304, $result->status);
+        self::assertSame('', $result->body);
+        self::assertSame('"v1"', $result->etag);
+    }
+
+    public function testTheLastChunkEndsTheReadOnAnOpenConnection(): void
+    {
+        $port = $this->raw(['mode' => 'chunked-open']);
+        $began = microtime(true);
+        self::assertSame('{"ok":true}', self::fetcher()->get("http://127.0.0.1:{$port}/")->body);
+        self::assertLessThan(2.0, microtime(true) - $began, 'the 0 chunk must end the read');
+    }
+
+    public function testTriesTheNextAddressWhenOneRefuses(): void
+    {
+        $port = $this->raw(['mode' => 'ok']); // listens on 127.0.0.1 only, so ::1 is refused
+        $method = new \ReflectionMethod(StreamFetcher::class, 'request');
+        $target = ['scheme' => 'http', 'host' => 'localhost', 'authority' => "localhost:{$port}", 'ips' => ['::1', '127.0.0.1'], 'port' => $port, 'path' => '/'];
+        [$socket, $status] = $method->invoke(self::fetcher(), "http://localhost:{$port}/", $target, null, microtime(true));
+        fclose($socket);
+        self::assertSame(200, $status);
     }
 
     public function testAShortBodyIsAnError(): void
@@ -290,9 +327,57 @@ final class StreamFetcherTest extends TestCase
 
     public function testTruncatedChunkedBodyIsAnError(): void
     {
-        $method = new \ReflectionMethod(StreamFetcher::class, 'dechunk');
+        $port = $this->raw(['mode' => 'chunked-cut']);
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('the chunked body is truncated');
-        $method->invoke(null, "5\r\nab", 'http://x.test/');
+        self::fetcher()->get("http://127.0.0.1:{$port}/");
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function badChunkedBodies(): iterable
+    {
+        $head = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
+        yield 'chunk longer than its size' => [$head . "3\r\nabcde\r\n0\r\n\r\n", 'a chunk is longer than its size'];
+        yield 'bare CRLFs' => [$head . "\r\n\r\n\r\n", 'malformed chunk size'];
+        yield 'not hex' => [$head . "zz\r\nab\r\n0\r\n\r\n", 'malformed chunk size'];
+        yield 'one chunk over maxBytes' => [$head . "40\r\n" . str_repeat('a', 64) . "\r\n0\r\n\r\n", 'exceeds 50 bytes'];
+        yield 'small chunks over maxBytes' => [$head . str_repeat("a\r\n0123456789\r\n", 6) . "0\r\n\r\n", 'exceeds 50 bytes'];
+        yield 'huge size' => [$head . "1000000000\r\n", 'exceeds 50 bytes'];
+        yield 'endless size line' => [$head . '1;' . str_repeat('x', 2000), 'longer than 1024 bytes'];
+    }
+
+    #[DataProvider('badChunkedBodies')]
+    public function testBadChunkedBodiesAreErrors(string $response, string $message): void
+    {
+        $port = $this->raw(['mode' => 'raw', 'response' => $response]);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($message);
+        (new StreamFetcher(maxBytes: 50, allowPrivateHosts: true))->get("http://127.0.0.1:{$port}/");
+    }
+
+    public function testChunkSizesMayHaveLeadingZeros(): void
+    {
+        $port = $this->raw(['mode' => 'raw', 'response' => "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0000000002\r\nok\r\n00\r\n\r\n"]);
+        self::assertSame('ok', self::fetcher()->get("http://127.0.0.1:{$port}/")->body);
+    }
+
+    public function testNoContentHasNoBodyWhateverContentLengthSays(): void
+    {
+        $port = $this->raw(['mode' => 'raw', 'response' => "HTTP/1.1 204 No Content\r\nContent-Length: 5\r\n\r\nextra"]);
+        $result = self::fetcher()->get("http://127.0.0.1:{$port}/");
+        self::assertSame(204, $result->status);
+        self::assertSame('', $result->body);
+    }
+
+    public function testRefusesControlCharactersInTheHostOrQuery(): void
+    {
+        foreach (["http://127.0.0.1:1/?a=\r\nX: 1", "http://exa\tmple.test/"] as $url) {
+            try {
+                self::fetcher()->get($url);
+                self::fail("fetched {$url}");
+            } catch (RuntimeException $e) {
+                self::assertStringContainsString('the URL contains control characters', $e->getMessage());
+            }
+        }
     }
 }

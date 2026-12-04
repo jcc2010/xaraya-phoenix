@@ -45,6 +45,13 @@ final class ItemSerializer
                 }
             }
         }
+        // Post HTML may hold <img> tags whose src is local media too; other text fields are left as they are.
+        if (isset($item['content_html']) && is_string($item['content_html'])) {
+            $item['content_html'] = InlineImages::rewrite($item['content_html'], $media);
+        }
+        if (isset($item['_athenana']['comment']) && is_string($item['_athenana']['comment'])) {
+            $item['_athenana']['comment'] = InlineImages::rewrite($item['_athenana']['comment'], $media);
+        }
 
         return $item;
     }
@@ -84,7 +91,7 @@ final class ItemSerializer
     private static function rewrite(mixed $value, array $media): mixed
     {
         if (is_string($value)) {
-            return $media[$value] ?? InlineImages::rewrite($value, $media);
+            return $media[$value] ?? $value;
         }
         if (is_array($value)) {
             return array_map(static fn(mixed $v): mixed => self::rewrite($v, $media), $value);

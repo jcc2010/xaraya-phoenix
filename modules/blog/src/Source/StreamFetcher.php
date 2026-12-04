@@ -53,12 +53,12 @@ final class StreamFetcher implements HttpFetcher
                     $current = self::resolveLocation($current, $location);
                     continue;
                 }
-                $chunked = str_contains(strtolower($parsed['transfer-encoding'] ?? ''), 'chunked');
-                $length = !$chunked && isset($parsed['content-length']) && ctype_digit($parsed['content-length']) ? (int) $parsed['content-length'] : null;
-                $body = $this->readBody($socket, $current, $start, $rest, $length);
-                if ($chunked) {
-                    $body = self::dechunk($body, $current);
-                }
+                $length = isset($parsed['content-length']) && ctype_digit($parsed['content-length']) ? (int) $parsed['content-length'] : null;
+                $body = match (true) {
+                    $status === 204 || $status === 304 => '', // never a body, whatever Content-Length says
+                    str_contains(strtolower($parsed['transfer-encoding'] ?? ''), 'chunked') => $this->readChunked($socket, $current, $start, $rest),
+                    default => $this->readBody($socket, $current, $start, $rest, $length),
+                };
             } finally {
                 fclose($socket);
             }
@@ -148,10 +148,14 @@ final class StreamFetcher implements HttpFetcher
     /**
      * Validates one hop and picks the address to connect to.
      *
-     * @return array{scheme: string, host: string, authority: string, ip: string, port: ?int, path: string}
+     * @return array{scheme: string, host: string, authority: string, ips: list<string>, port: ?int, path: string}
      */
     private static function target(string $url, bool $allowPrivate): array
     {
+        // Checked on the raw URL: parse_url() quietly turns control characters into "_".
+        if (preg_match('/[\x00-\x1f]/', $url) === 1) {
+            throw new RuntimeException("Refusing to fetch {$url}: the URL contains control characters");
+        }
         $parts = parse_url($url);
         $scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
         if (!is_array($parts) || !in_array($scheme, ['http', 'https'], true) || ($parts['host'] ?? '') === '') {
@@ -177,15 +181,14 @@ final class StreamFetcher implements HttpFetcher
         $port = isset($parts['port']) ? (int) $parts['port'] : null;
         $path = ($parts['path'] ?? '') === '' ? '/' : $parts['path'];
         $path .= isset($parts['query']) ? '?' . $parts['query'] : '';
-        if (preg_match('/[\x00-\x20\x7f]/', $path) === 1) {
-            throw new RuntimeException("Refusing to fetch {$url}: the path contains spaces or control characters");
-        }
+        // Spaces, DEL and non-ASCII bytes are legal in links people paste but not on the request line.
+        $path = (string) preg_replace_callback('/[\x20\x7f-\xff]/', static fn(array $m): string => sprintf('%%%02X', ord($m[0])), $path);
 
         return [
             'scheme' => $scheme,
             'host' => $bare,
             'authority' => $host . ($port !== null ? ':' . $port : ''),
-            'ip' => $ips[0],
+            'ips' => $ips,
             'port' => $port,
             'path' => $path,
         ];
@@ -194,14 +197,14 @@ final class StreamFetcher implements HttpFetcher
     /**
      * Connects to the validated address, sends the request and reads the response headers, all within the deadline.
      *
-     * @param array{scheme: string, host: string, authority: string, ip: string, port: ?int, path: string} $target
+     * Each validated address is tried in turn until one connects.
+     *
+     * @param array{scheme: string, host: string, authority: string, ips: list<string>, port: ?int, path: string} $target
      * @return array{0: resource, 1: int, 2: array<string, string>, 3: string} socket, status, headers, body bytes read so far
      */
     private function request(string $url, array $target, ?string $etag, float $start): array
     {
         $https = $target['scheme'] === 'https';
-        $ip = str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'];
-        $remote = ($https ? 'ssl://' : 'tcp://') . $ip . ':' . ($target['port'] ?? ($https ? 443 : 80));
         $context = stream_context_create(['ssl' => [
             'peer_name' => $target['host'],
             'verify_peer' => true,
@@ -209,15 +212,24 @@ final class StreamFetcher implements HttpFetcher
             'SNI_enabled' => true,
             'crypto_method' => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT,
         ] + $this->tls]);
-        // For ssl:// the connect timeout also bounds the TLS handshake.
-        $socket = @stream_socket_client($remote, $errno, $error, $this->readTimeout($url, $start), STREAM_CLIENT_CONNECT, $context);
-        if ($socket === false) {
+        $socket = false;
+        $reason = 'unknown error';
+        foreach ($target['ips'] as $address) {
+            $ip = str_contains($address, ':') ? "[{$address}]" : $address;
+            $remote = ($https ? 'ssl://' : 'tcp://') . $ip . ':' . ($target['port'] ?? ($https ? 443 : 80));
+            // For ssl:// the connect timeout also bounds the TLS handshake.
+            $socket = @stream_socket_client($remote, $errno, $error, $this->readTimeout($url, $start), STREAM_CLIENT_CONNECT, $context);
+            if ($socket !== false) {
+                break;
+            }
             $this->checkDeadline($url, $start);
             $reason = (string) $error !== '' ? (string) $error : (error_get_last()['message'] ?? 'unknown error');
             if ($https && ($errno === 0 || str_contains($reason, 'SSL') || str_contains($reason, 'crypto'))) {
-                $reason = 'TLS handshake with ' . $target['host'] . ' failed (' . $reason . '); check its certificate';
+                // The handshake failed: the certificate is the host's, so another address won't fix it.
+                throw new RuntimeException("Fetching {$url} failed: TLS handshake with {$target['host']} failed ({$reason}); check its certificate");
             }
-
+        }
+        if ($socket === false) {
             throw new RuntimeException("Fetching {$url} failed: {$reason}");
         }
         try {
@@ -289,58 +301,102 @@ final class StreamFetcher implements HttpFetcher
         }
     }
 
-    /** @param resource $socket */
+    /**
+     * Reads to Content-Length, or to the end of the stream without one.
+     *
+     * @param resource $socket
+     */
     private function readBody($socket, string $url, float $start, string $body, ?int $length): string
     {
         if ($length !== null && $length > $this->maxBytes) {
-            throw new RuntimeException("Response from {$url} exceeds {$this->maxBytes} bytes");
+            throw $this->tooLarge($url);
         }
         while ($length === null || strlen($body) < $length) {
             if (strlen($body) > $this->maxBytes) {
-                throw new RuntimeException("Response from {$url} exceeds {$this->maxBytes} bytes");
+                throw $this->tooLarge($url);
             }
             $chunk = $this->read($socket, $url, $start);
             if ($chunk === '') {
-                break;
+                if ($length !== null) {
+                    throw new RuntimeException("Fetching {$url} failed: the connection closed after " . strlen($body) . " of {$length} bytes");
+                }
+
+                return $body;
             }
             $body .= $chunk;
         }
-        if (strlen($body) > $this->maxBytes) {
-            throw new RuntimeException("Response from {$url} exceeds {$this->maxBytes} bytes");
-        }
-        if ($length !== null && strlen($body) < $length) {
-            throw new RuntimeException("Fetching {$url} failed: the connection closed after " . strlen($body) . " of {$length} bytes");
-        }
 
-        return $length === null ? $body : substr($body, 0, $length);
+        return substr($body, 0, $length);
     }
 
-    /** Decodes a chunked body (some proxies chunk even for HTTP/1.0 clients); a truncated one is an error. */
-    private static function dechunk(string $raw, string $url): string
+    /**
+     * Decodes a chunked body as it arrives (some proxies chunk even for HTTP/1.0 clients) and stops at the last
+     * chunk, so a server that holds the connection open can't stall the fetch. A truncated body is an error.
+     *
+     * @param resource $socket
+     */
+    private function readChunked($socket, string $url, float $start, string $raw): string
     {
         $out = '';
-        $at = 0;
+        $pos = 0;          // how far into $raw has been parsed; $raw is trimmed once per read, so the work is linear
+        $size = null;      // the current chunk's size once its line is read; null while waiting for a line
+        $afterData = false; // the next line must be the empty one that ends a chunk's data
         while (true) {
-            $eol = strpos($raw, "\n", $at);
-            if ($eol === false) {
+            if ($size === null) {
+                $eol = strpos($raw, "\n", $pos);
+                if ($eol !== false) {
+                    $line = rtrim(substr($raw, $pos, $eol - $pos), "\r");
+                    $pos = $eol + 1;
+                    if ($afterData) {
+                        if ($line !== '') {
+                            throw new RuntimeException("Fetching {$url} failed: a chunk is longer than its size");
+                        }
+                        $afterData = false;
+
+                        continue;
+                    }
+                    $digits = trim(explode(';', $line, 2)[0]);
+                    if ($digits === '' || !ctype_xdigit($digits)) {
+                        throw new RuntimeException("Fetching {$url} failed: malformed chunk size");
+                    }
+                    $digits = ltrim($digits, '0');
+                    if (strlen($digits) > 8) {
+                        throw $this->tooLarge($url);
+                    }
+                    $size = $digits === '' ? 0 : (int) hexdec($digits);
+                    if ($size === 0) {
+                        return $out; // trailers, if any, are ignored
+                    }
+                    if (strlen($out) + $size > $this->maxBytes) {
+                        throw $this->tooLarge($url);
+                    }
+
+                    continue;
+                }
+                if (strlen($raw) - $pos > 1024) {
+                    throw new RuntimeException("Fetching {$url} failed: a chunk-size line is longer than 1024 bytes");
+                }
+            } elseif (strlen($raw) - $pos >= $size) {
+                $out .= substr($raw, $pos, $size);
+                $pos += $size;
+                $size = null;
+                $afterData = true;
+
+                continue;
+            }
+            $raw = substr($raw, $pos);
+            $pos = 0;
+            $chunk = $this->read($socket, $url, $start);
+            if ($chunk === '') {
                 throw new RuntimeException("Fetching {$url} failed: the chunked body is truncated");
             }
-            $line = trim(explode(';', substr($raw, $at, $eol - $at), 2)[0]);
-            if ($line === '' || !ctype_xdigit($line) || strlen($line) > 8) {
-                throw new RuntimeException("Fetching {$url} failed: malformed chunk size");
-            }
-            $size = (int) hexdec($line);
-            $at = $eol + 1;
-            if ($size === 0) {
-                return $out;
-            }
-            if ($at + $size > strlen($raw)) {
-                throw new RuntimeException("Fetching {$url} failed: the chunked body is truncated");
-            }
-            $out .= substr($raw, $at, $size);
-            $at += $size;
-            $at += substr($raw, $at, 2) === "\r\n" ? 2 : (($raw[$at] ?? '') === "\n" ? 1 : 0);
+            $raw .= $chunk;
         }
+    }
+
+    private function tooLarge(string $url): RuntimeException
+    {
+        return new RuntimeException("Response from {$url} exceeds {$this->maxBytes} bytes");
     }
 
     /**
@@ -350,27 +406,31 @@ final class StreamFetcher implements HttpFetcher
      */
     private function read($socket, string $url, float $start): string
     {
-        if (feof($socket)) {
-            return '';
-        }
-        $timeout = $this->readTimeout($url, $start);
-        $this->setTimeout($socket, $timeout);
-        $chunk = @fread($socket, 8192);
-        if (stream_get_meta_data($socket)['timed_out']) {
-            if ($timeout < $this->timeout) {
-                throw new RuntimeException("Fetching {$url} exceeded the {$this->deadline}s deadline");
+        // An empty read is not the end: over TLS a record with no application data (a session ticket) reads as ''.
+        while (!feof($socket)) {
+            $timeout = $this->readTimeout($url, $start);
+            $this->setTimeout($socket, $timeout);
+            $chunk = @fread($socket, 8192);
+            if (stream_get_meta_data($socket)['timed_out']) {
+                if ($timeout < $this->timeout) {
+                    throw new RuntimeException("Fetching {$url} exceeded the {$this->deadline}s deadline");
+                }
+
+                throw new RuntimeException("Fetching {$url} timed out after {$this->timeout}s without data");
             }
+            if ($chunk === false) {
+                $error = error_get_last()['message'] ?? 'unknown error';
 
-            throw new RuntimeException("Fetching {$url} timed out after {$this->timeout}s without data");
+                throw new RuntimeException("Fetching {$url} failed: {$error}");
+            }
+            if ($chunk !== '') {
+                $this->checkDeadline($url, $start);
+
+                return $chunk;
+            }
         }
-        if ($chunk === false) {
-            $error = error_get_last()['message'] ?? 'unknown error';
 
-            throw new RuntimeException("Fetching {$url} failed: {$error}");
-        }
-        $this->checkDeadline($url, $start);
-
-        return $chunk;
+        return '';
     }
 
     /** @param resource $socket */

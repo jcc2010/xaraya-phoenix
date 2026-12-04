@@ -133,6 +133,35 @@ final class ItemSerializerTest extends TestCase
         self::assertSame('http://xar.test/media/x.png', $item['_athenana']['images'][0]['url']);
     }
 
+    public function testInlineImagesAreRewrittenOnlyInPostHtml(): void
+    {
+        $img = 'https://athenana.com/i/a.png';
+        $html = '<p>x</p><img src="' . $img . '">';
+        $post = new Post(
+            self::ULID,
+            1,
+            'https://athenana.com/s/' . self::ULID,
+            'note',
+            $html,
+            null,
+            null,
+            $html,
+            null,
+            new DateTimeImmutable('2026-10-01T00:00:00Z'),
+            null,
+            'published',
+            ['summary' => $html, '_athenana' => ['comment' => $html, 'quote' => $html]],
+            [],
+        );
+        $item = (new ItemSerializer())->item(self::blog(), $post, 'http://xar.test', [$img => 'http://xar.test/media/a.png']);
+        $local = '<p>x</p><img src="http://xar.test/media/a.png">';
+        self::assertSame($local, $item['content_html']);
+        self::assertSame($local, $item['_athenana']['comment']);
+        self::assertSame($html, $item['title']);
+        self::assertSame($html, $item['summary']);
+        self::assertSame($html, $item['_athenana']['quote']);
+    }
+
     private const ULID = '01m3t19wn8reaww81zg1m47tjq';
 
     /**

@@ -59,4 +59,40 @@ final class InlineImagesTest extends TestCase
         );
         self::assertSame([], InlineImages::sources('<imgx src="http://a.test/1.png"><img src><img data-src="http://a.test/4.png">'));
     }
+
+    public function testProtocolRelativeSrcIsReadAsHttps(): void
+    {
+        $html = '<img src="//a.test/1.png"><img src="///a.test/2.png">';
+        self::assertSame(['https://a.test/1.png'], InlineImages::sources($html));
+        self::assertSame('<img src="L1"><img src="///a.test/2.png">', InlineImages::rewrite($html, ['https://a.test/1.png' => 'L1']));
+    }
+
+    /** Where this scanner and a browser could disagree about the attributes, the tag is left alone. */
+    public function testMalformedAttributesLeaveTheTagAlone(): void
+    {
+        $tags = [
+            '<img =x="a src=http://e.test/a.png onerror=alert(1) ">',
+            '<img a"b src=http://e.test/a.png onerror=alert(1) ">',
+            '<img src=http://e.test/a.png"x onerror=alert(1) ">',
+            '<img "a src=http://e.test/a.png>',
+        ];
+        foreach ($tags as $tag) {
+            self::assertSame([], InlineImages::sources($tag), $tag);
+            self::assertSame($tag, InlineImages::rewrite($tag, ['http://e.test/a.png' => 'L']), $tag);
+        }
+        self::assertSame(['http://e.test/b.png'], InlineImages::sources('<img alt="x"src="http://e.test/b.png" / >'));
+    }
+
+    public function testImgInsideAnotherTagCommentOrScriptIsNotAnImage(): void
+    {
+        $map = ['http://e.test/a.png' => '/media/a.png'];
+        $html = '<a title="<img src=http://e.test/a.png onmouseover=alert(1)>">x</a>'
+            . '<script>var s="<img src=http://e.test/a.png>";</script><!-- <img src=http://e.test/a.png> -->'
+            . '<textarea><img src=http://e.test/a.png></textarea><p>1 < 2</p><img src=http://e.test/a.png>';
+        self::assertSame(['http://e.test/a.png'], InlineImages::sources($html));
+        self::assertSame(substr($html, 0, -strlen('<img src=http://e.test/a.png>')) . '<img src="/media/a.png">', InlineImages::rewrite($html, $map));
+
+        $unclosed = '<img src=http://e.test/a.png><a title="x <img src=http://e.test/a.png onmouseover=alert(1)>';
+        self::assertSame('<img src="/media/a.png"><a title="x <img src=http://e.test/a.png onmouseover=alert(1)>', InlineImages::rewrite($unclosed, $map));
+    }
 }
