@@ -193,6 +193,10 @@ final class HtmlSanitizer
             };
             if (!$keep) {
                 $node->removeAttribute($attribute);
+            } elseif (in_array($key, self::URL_ATTRIBUTES, true) && trim($value, " \t\n\r\f") !== $value) {
+                // Browsers strip surrounding whitespace from URLs; do it here rather than rely on libxml's serialiser,
+                // which trims it in some versions and keeps it in others.
+                $node->setAttribute($attribute, trim($value, " \t\n\r\f"));
             }
         }
     }
