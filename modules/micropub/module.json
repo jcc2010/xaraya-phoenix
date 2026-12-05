@@ -1,6 +1,6 @@
 {
   "name": "micropub",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "requires": { "kernel": "^3.0", "modules": { "blog": "^3.0", "tokens": "^3.0" }, "appUrl": true },
   "routes": "Xaraya\\Module\\Micropub\\Routes",
   "middleware": {

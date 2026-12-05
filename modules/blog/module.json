@@ -1,6 +1,6 @@
 {
   "name": "blog",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "content": true,
   "requires": { "kernel": "^3.0", "modules": {} },
   "provider": "Xaraya\\Module\\Blog\\BlogServiceProvider",

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 3.0.1 *Cyclops* (2026-12-04)
+
+A patch release: inline images in post text become local media, and the fetcher is hardened.
 
 - Local media now covers `<img>` tags inside post text: sync and `media:localize` download them, and the JSON feed,
   RSS and pages serve the local copies.
@@ -15,6 +17,8 @@
 - Inline images: a protocol-relative `src` (`//host/x.png`) is localized as https. A tag whose attributes a browser
   could read differently from Phoenix's scanner is left as it is, and so is an `<img` inside another tag's attribute,
   a comment or a `<script>`. Only `content_html` and the Athena comment are rewritten, not every text field.
+- The HTML sanitizer trims whitespace around `href`, `src` and `cite` itself, so its output no longer depends on the
+  libxml version (ubuntu-26.04's keeps it).
 
 ## 3.0.0 *Cyclops* (2026-10-23)
 

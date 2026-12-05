@@ -74,3 +74,5 @@ If you run PHP-FPM with `opcache.validate_timestamps=0`, reload FPM afterwards a
   older posts won't be found.
 - **The `tokens` and `micropub` modules** need an absolute `APP_URL`. Set it before upgrading, or the site refuses to
   boot while they are enabled. If that happens, `bin/xar` falls back to safe mode, so `module:disable` still works.
+- **To 3.0.1, with a blog on local media:** images inside post text are now stored too, but only for posts synced
+  from now on. Run `bin/xar media:localize <blog>` once to fetch them for older posts.
