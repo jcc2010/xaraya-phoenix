@@ -4,6 +4,9 @@
 <p class="blog-description">{{ blog.description }}</p>
 {% endif %}
 </header>
+{% if now is defined and now is not null %}
+{{ render('blog::partials/now', {now: now}) }}
+{% endif %}
 {% if pinned is not null %}
 <section class="blog-pinned" aria-label="{{ t('Pinned post') }}">
 {{ render('blog::partials/post', {post: pinned, full: false}) }}

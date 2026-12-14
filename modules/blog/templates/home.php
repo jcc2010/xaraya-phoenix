@@ -4,6 +4,9 @@
 <p class="blog-description"><?= $x->e($blog['description']) ?></p>
 <?php endif ?>
 </header>
+<?php if (($now ?? null) !== null): ?>
+<?= $x->render('blog::partials/now', ['now' => $now]) ?>
+<?php endif ?>
 <?php if ($pinned !== null): ?>
 <section class="blog-pinned" aria-label="<?= $x->e($x->t('Pinned post')) ?>">
 <?= $x->render('blog::partials/post', ['post' => $pinned, 'full' => false]) ?>

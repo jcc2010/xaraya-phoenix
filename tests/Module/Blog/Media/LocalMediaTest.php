@@ -6,18 +6,23 @@ namespace Xaraya\Tests\Module\Blog\Media;
 
 use Nyholm\Psr7\ServerRequest;
 use Xaraya\Kernel\App;
+use Xaraya\Module\Blog\Media\MediaStore;
 use Xaraya\Module\Blog\Source\FetchResult;
 use Xaraya\Module\Blog\Source\HttpFetcher;
 use Xaraya\Module\Blog\Sync\Syncer;
 use Xaraya\Tests\Module\Blog\BlogTestCase;
 use Xaraya\Tests\Module\Blog\Support\FeedFactory;
+use Xaraya\Tests\Module\Blog\Support\FixtureFetcher;
 
 final class LocalMediaTest extends BlogTestCase
 {
     private HttpFetcher $fetcher;
 
-    /** @param array<string, mixed> $overrides */
-    private function seeded(string $media, array $overrides = []): App
+    /**
+     * @param array<string, mixed> $overrides
+     * @param list<array<string, mixed>> $now the source's `_athenana.now` list on page 1
+     */
+    private function seeded(string $media, array $overrides = [], array $now = []): App
     {
         $this->enableBlog();
         $app = $this->app($overrides);
@@ -29,9 +34,15 @@ final class LocalMediaTest extends BlogTestCase
         $items[0]['image'] = 'https://img.test/a.png';
         $items[1]['content_html'] = '<p>Look:</p><img src="https://img.test/inline.png" alt="">';
         $png = (string) base64_decode(MediaStoreTest::PNG, true);
-        $fetcher = FeedFactory::fetcher(FeedFactory::pages($items))
+        $pages = FeedFactory::pages($items);
+        if ($now !== []) {
+            $pages['https://src.test/blog/src/feed.json']['_athenana'] = ['now' => $now, 'now_url' => 'https://src.test/blog/src/now'];
+        }
+        $fetcher = FeedFactory::fetcher($pages)
             ->on('https://img.test/a.png', new FetchResult(200, $png))
-            ->on('https://img.test/inline.png', new FetchResult(200, $png));
+            ->on('https://img.test/inline.png', new FetchResult(200, $png))
+            ->on('https://img.test/now.png', new FetchResult(200, $png))
+            ->on('https://img.test/gone.png', new FetchResult(404, ''));
         $this->fetcher = $fetcher;
         $app->container()->instance(HttpFetcher::class, $fetcher);
         $app->container()->get(Syncer::class)->sync($blog, true, $this->now());
@@ -117,5 +128,43 @@ final class LocalMediaTest extends BlogTestCase
         $app->container()->get(Syncer::class)->sync($blog, true, $this->now());
         $feed = json_decode((string) $app->handle(new ServerRequest('GET', '/blog/src/feed.json'))->getBody(), true);
         self::assertMatchesRegularExpression('#^http://xar\.test/media/[0-9a-z]{26}\.png$#', $feed['items'][0]['image']);
+    }
+
+    public function testSyncStoresTheNowCoversOfALocalBlog(): void
+    {
+        $now = [
+            ['verb' => 'watching', 'title' => 'Stored', 'image' => 'https://img.test/now.png'],
+            ['verb' => 'reading', 'title' => 'Gone', 'image' => 'https://img.test/gone.png'],
+        ];
+        $app = $this->seeded('local', [], $now);
+        $blog = $this->blogs($app)->find('src') ?? throw new \RuntimeException();
+        $stored = $app->container()->get(MediaStore::class)->lookup($blog->id, ['https://img.test/now.png', 'https://img.test/gone.png']);
+        self::assertSame(['https://img.test/now.png'], array_keys($stored), 'a cover that fails stays remote; the sync goes on');
+        $home = (string) $app->handle(new ServerRequest('GET', '/blog/src'))->getBody();
+        self::assertMatchesRegularExpression('#<span class="now-cover"><img src="http://xar\.test/media/[0-9a-z]{26}\.png"#', $home);
+        self::assertStringContainsString('<img src="https://img.test/gone.png"', $home);
+    }
+
+    public function testRemoteBlogLeavesNowCoversAlone(): void
+    {
+        $app = $this->seeded('remote', [], [['title' => 'Remote', 'image' => 'https://img.test/now.png']]);
+        $blog = $this->blogs($app)->find('src') ?? throw new \RuntimeException();
+        self::assertSame([], $app->container()->get(MediaStore::class)->lookup($blog->id, ['https://img.test/now.png']));
+        self::assertStringContainsString('<img src="https://img.test/now.png"', (string) $app->handle(new ServerRequest('GET', '/blog/src'))->getBody());
+    }
+
+    public function testADeadCoverIsTriedOncePerListNotEverySync(): void
+    {
+        $app = $this->seeded('local', [], [['title' => 'Gone', 'image' => 'https://img.test/gone.png']]);
+        $count = static fn(FixtureFetcher $f): int => count(array_filter($f->requests, static fn(array $r): bool => $r['url'] === 'https://img.test/gone.png'));
+        $fetcher = $this->fetcher;
+        self::assertInstanceOf(FixtureFetcher::class, $fetcher);
+        self::assertSame(1, $count($fetcher));
+        $app->container()->instance(HttpFetcher::class, $fetcher);
+        $blog = $this->blogs($app)->find('src') ?? throw new \RuntimeException();
+        $app->container()->get(Syncer::class)->sync($blog, false, $this->now());
+        self::assertSame(1, $count($fetcher), 'an unchanged list is not fetched again');
+        $app->container()->get(Syncer::class)->sync($blog, true, $this->now());
+        self::assertSame(2, $count($fetcher), 'a full sync retries');
     }
 }

@@ -15,6 +15,7 @@ use Xaraya\Module\Blog\BlogRepository;
 use Xaraya\Module\Blog\Media\MediaLocalizer;
 use Xaraya\Module\Blog\Media\MediaStore;
 use Xaraya\Module\Blog\Post\PostRepository;
+use Xaraya\Module\Blog\View\NowList;
 
 /**
  * Downloads every remote media URL of a blog's published posts (scheduled ones included) with the sync rules
@@ -70,6 +71,11 @@ final class MediaLocalizeCommand extends Command
                 }
             }
             $after = $chunk[count($chunk) - 1]->id;
+        }
+        foreach (NowList::fromBlog($blog)->images() as $url) {
+            if (!str_starts_with($url, $own)) {
+                $this->store->localize($blog, $url, $now) !== null ? $local++ : $failed++;
+            }
         }
         $this->blogs->update($blog, ['media' => 'local'], $now);
         $output->line("{$handle}: {$local} media URL(s) stored locally, {$failed} left remote (see the log). Media is now local.");

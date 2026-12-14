@@ -38,6 +38,25 @@ final class MediaLocalizeCommandTest extends BlogTestCase
         self::assertSame('https://img.test/missing.png', $images[1], 'a failed download stays remote');
     }
 
+    public function testAlsoStoresTheNowCovers(): void
+    {
+        $app = $this->enableBlog();
+        $repo = $this->blogs($app);
+        $blog = $this->nativeBlog($app);
+        $repo->update($blog, ['extra' => ['_athenana' => ['now' => [
+            ['title' => 'Kept', 'image' => 'https://img.test/now.png'],
+            ['title' => 'Own', 'image' => 'http://xar.test/media/01jabcdefghjkmnpqrstvwxyz0.png'],
+        ]]]], $this->now());
+
+        $fetcher = (new FixtureFetcher())->on('https://img.test/now.png', new FetchResult(200, (string) base64_decode(MediaStoreTest::PNG, true)));
+        $app = $this->app();
+        $app->container()->instance(HttpFetcher::class, $fetcher);
+        [$code, $out, $err] = $this->xar(['media:localize', 'notes'], $app);
+        self::assertSame(0, $code, $err);
+        self::assertSame("notes: 1 media URL(s) stored locally, 0 left remote (see the log). Media is now local.\n", $out);
+        self::assertSame(['https://img.test/now.png'], array_column($fetcher->requests, 'url'));
+    }
+
     public function testNeedsAKnownHandle(): void
     {
         $this->enableBlog();

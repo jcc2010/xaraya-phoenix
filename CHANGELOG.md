@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- A mirror of an Athena blog shows the source's Now list (what its owner is watching, reading, listening to …) as a
+  band above the posts on the blog home: up to four cards, and an "All N" link to the source's Now page when there
+  are more. The list comes from the feed's `_athenana.now`; with local media, sync and `media:localize` store the
+  covers too. Themes style `.blog-now` or override `blog::partials/now`.
+
 ## 3.0.1 *Cyclops* (2026-12-04)
 
 A patch release: inline images in post text become local media, and the fetcher is hardened.

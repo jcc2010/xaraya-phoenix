@@ -23,6 +23,7 @@ use Xaraya\Module\Blog\Post\SaveResult;
 use Xaraya\Module\Blog\Source\AdapterRegistry;
 use Xaraya\Module\Blog\Source\HttpFetcher;
 use Xaraya\Module\Blog\Source\SourceAdapter;
+use Xaraya\Module\Blog\View\NowList;
 
 final class Syncer
 {
@@ -85,7 +86,13 @@ final class Syncer
                     throw new RuntimeException("{$url} is not a JSON Feed");
                 }
                 if ($report->pages === 0) {
+                    $covers = NowList::fromBlog($blog)->images();
                     $blog = $this->blogs->update($blog, $adapter->feedMeta($feed), $now);
+                    if ($blog->media === 'local') {
+                        // Only covers new to the list (all of them on a full sync), so a dead one is not fetched every hour.
+                        $fresh = NowList::fromBlog($blog)->images();
+                        $this->media->localizeUrls($blog, $full ? $fresh : array_values(array_diff($fresh, $covers)), $now);
+                    }
                     $etag = $result->etag;
                 }
                 $changed = $this->syncPage($blog, $adapter, $items, $now, $report, $seen, $full);

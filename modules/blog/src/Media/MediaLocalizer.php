@@ -36,6 +36,23 @@ final class MediaLocalizer
         return array_values(array_unique($valid));
     }
 
+    /**
+     * Stores URLs that are not a post's own (the blog's Now covers); failures are logged by the store.
+     *
+     * @param list<string> $urls
+     */
+    public function localizeUrls(Blog $blog, array $urls, DateTimeImmutable $now): int
+    {
+        $stored = 0;
+        foreach ($urls as $url) {
+            if ($this->store->localize($blog, $url, $now) !== null) {
+                $stored++;
+            }
+        }
+
+        return $stored;
+    }
+
     public function localize(Blog $blog, PostRecord $record, DateTimeImmutable $now): int
     {
         $stored = 0;

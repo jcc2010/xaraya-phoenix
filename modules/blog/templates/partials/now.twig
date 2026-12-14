@@ -1,0 +1,20 @@
+<section class="blog-now" aria-labelledby="blog-now-heading">
+<h2 id="blog-now-heading" class="now-heading">{{ t('Now') }}</h2>
+<ul class="now-list">
+{% for item in now.items %}
+<li class="now-card">
+{% if item.image is not null %}
+<span class="now-cover"><img src="{{ item.image }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>
+{% endif %}
+<span class="now-verb">{{ item.label }}</span>
+<p class="now-title">{% if item.url is not null %}<a href="{{ item.url }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}{% if item.year is not null %} <span class="now-year">({{ item.year }})</span>{% endif %}</p>
+{% if item.maker is not null %}
+<p class="now-maker">{{ item.maker }}</p>
+{% endif %}
+</li>
+{% endfor %}
+</ul>
+{% if now.total > now.items|length and now.url is not null %}
+<p class="now-more"><a href="{{ now.url }}">{{ t('All {n}', {n: now.total}) }}</a></p>
+{% endif %}
+</section>

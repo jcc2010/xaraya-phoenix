@@ -20,15 +20,25 @@ final class MediaUrls
      */
     public function map(Blog $blog, array $posts): array
     {
-        if ($blog->media !== 'local' || $posts === []) {
-            return [];
-        }
         $sources = [];
         foreach ($posts as $post) {
             array_push($sources, ...MediaLocalizer::urls($post));
         }
+
+        return $this->mapUrls($blog, $sources);
+    }
+
+    /**
+     * @param list<string> $urls
+     * @return array<string, string> source media URL => absolute local URL, for the URLs stored locally
+     */
+    public function mapUrls(Blog $blog, array $urls): array
+    {
+        if ($blog->media !== 'local' || $urls === []) {
+            return [];
+        }
         $map = [];
-        foreach ($this->store->lookup($blog->id, array_values(array_unique($sources))) as $url => $media) {
+        foreach ($this->store->lookup($blog->id, array_values(array_unique($urls))) as $url => $media) {
             $map[$url] = $this->urls->generate('blog.media', ['id' => $media['id'], 'ext' => $media['ext']], true);
         }
 

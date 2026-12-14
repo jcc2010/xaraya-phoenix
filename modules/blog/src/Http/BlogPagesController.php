@@ -14,12 +14,16 @@ use Xaraya\Module\Blog\Blog;
 use Xaraya\Module\Blog\Feed\Cursor;
 use Xaraya\Module\Blog\Post\Post;
 use Xaraya\Module\Blog\Post\PostRepository;
+use Xaraya\Module\Blog\View\NowList;
 use Xaraya\Module\Blog\View\PostView;
 use Xaraya\Module\Blog\View\PostViewFactory;
 
 /** The paged post lists: the blog home and a tag's posts. */
 final class BlogPagesController extends Controller
 {
+    /** Now items shown as cards on the home page; the rest are behind the source's "All N" link. */
+    private const NOW_CARDS = 4;
+
     public function __construct(
         private readonly PostRepository $posts,
         private readonly PostViewFactory $factory,
@@ -38,6 +42,16 @@ final class BlogPagesController extends Controller
         $route = ['handle' => $blog->handle];
         [$posts, $pager] = $this->listing($blog, $rows, 'blog.home', $route, $before);
         $pinned = null;
+        $band = null;
+        if ($before === null) {
+            $list = NowList::fromBlog($blog);
+            $list = $list->withImages($this->media->mapUrls($blog, $list->images()));
+            $band = $list->items === [] ? null : [
+                'items' => array_slice($list->items, 0, self::NOW_CARDS),
+                'total' => count($list->items),
+                'url' => $list->url,
+            ];
+        }
         if ($before === null && $blog->pinnedItemId !== null) {
             // A pinned post that is deleted, scheduled or unknown is simply not shown.
             $post = $this->posts->findLiveByItemId($blog->id, $blog->pinnedItemId, $now);
@@ -47,7 +61,7 @@ final class BlogPagesController extends Controller
         return $this->pages->page(
             $blog,
             'blog::home',
-            ['posts' => $posts, 'pinned' => $pinned, 'pager' => $pager],
+            ['posts' => $posts, 'pinned' => $pinned, 'now' => $band, 'pager' => $pager],
             '',
             $this->urls->generate('blog.home', $route + Paging::cursorParam($before), true),
         );
