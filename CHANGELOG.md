@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 3.0.2 *Cyclops* (2026-12-14)
+
+A patch release: an Athena mirror shows the source's Now list.
 
 - A mirror of an Athena blog shows the source's Now list (what its owner is watching, reading, listening to …) as a
   band above the posts on the blog home: up to four cards, and an "All N" link to the source's Now page when there

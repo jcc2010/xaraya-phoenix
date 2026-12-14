@@ -76,3 +76,5 @@ If you run PHP-FPM with `opcache.validate_timestamps=0`, reload FPM afterwards a
   boot while they are enabled. If that happens, `bin/xar` falls back to safe mode, so `module:disable` still works.
 - **To 3.0.1, with a blog on local media:** images inside post text are now stored too, but only for posts synced
   from now on. Run `bin/xar media:localize <blog>` once to fetch them for older posts.
+- **To 3.0.2:** run `bin/xar asset:publish` after upgrading if your assets are copied rather than symlinked, so
+  the Now band's styles in `blog.css` are served. With local media, the covers are stored on the next sync.
