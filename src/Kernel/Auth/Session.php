@@ -28,7 +28,7 @@ final class Session
     /**
      * @param array<string, mixed> $data
      * @param ?DateTimeImmutable $createdAt when the session's absolute lifetime started; null until it is first saved
-     *                                      and again after login(), which starts a new one
+     *                                      and again after login() or restart(), which start a new one
      */
     private function __construct(
         private ?string $id,
@@ -175,6 +175,16 @@ final class Session
         $this->createdAt = null;
         // Minted now, so even an error page (which saves nothing) shown first after login has the stored token.
         $this->token();
+    }
+
+    /**
+     * Signs out and starts over, under a new id and with a new absolute lifetime: for the first half of a new
+     * authentication, which must not run into the old session's end.
+     */
+    public function restart(): void
+    {
+        $this->logout();
+        $this->createdAt = null;
     }
 
     /** Signs out: the stored session is deleted and the cookie expired. */

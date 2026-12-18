@@ -78,7 +78,24 @@ adds a user and `bin/xar user:password <handle>` sets a password from the shell.
 `--password-stdin` to read it from a pipe. `--password=<password>` is accepted but unsafe: it shows in the process
 list and shell history. A password is at least 8 characters and at most 72 bytes (bcrypt ignores the rest, so longer ones are
 refused) and cannot contain a NUL character. Changing a password ends that user's sessions everywhere. The paths `/login`,
-`/logout` and `/password/*` belong to the kernel; a module cannot register them.
+`/login/code`, `/logout`, `/password/*` and `/account/security` belong to the kernel; a module cannot register them.
+
+**The second step.** At `/account/security` (linked from the login block) each user can turn on a second step: after the
+password, signing in also asks for the 6-digit code an authenticator app shows. Turning it on gives 10 recovery codes,
+shown once; each signs in once in place of an app code. The page also makes new recovery codes and turns the step off,
+and both ask for the password and a code.
+
+- `AUTH_SECOND_STEP=admins` requires the step of Administrators, including roles whose parent is Administrators. One
+  without it can only set it up after the password, and their older sessions end. **Set up your own before you turn
+  this on:** for an administrator without it, whoever signs in with the password first sets it up. The default,
+  `optional`, leaves it to each user.
+- 5 wrong codes lock the account's second step for 15 minutes, and 20 in a day for the rest of that day, from any
+  address; recovery codes count too. The account's owner gets an email, as only someone with the password gets that far.
+- **Lost the phone:** sign in with a recovery code, turn the step off and set it up again. **Lost the codes as well:**
+  `bin/xar user:second-step <handle> --off` on the server turns it off, lifts the lock and ends the user's sessions.
+  Without `--off` it shows whether the step is on. A password reset by email does not turn it off.
+- The database holds the app's key as it is (the server needs it to check codes) and only hashes of the recovery
+  codes, so treat backups as secrets. API tokens are not asked for a code.
 
 - **Roles:** Administrators (admin on everything), Editors (delete on every module whose manifest sets
   `"content": true`), Authors, Members and Anonymous. Anonymous has read on everything, and every request has

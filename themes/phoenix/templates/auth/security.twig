@@ -1,0 +1,48 @@
+<h1>{{ t('Sign-in security') }}</h1>
+{% if error %}
+<p class="form-error" id="security-error" role="alert">{{ t(error, {minutes: minutes}) }}</p>
+{% endif %}
+{% if not on %}
+<p>{{ t('The second step is off: your password alone signs you in. With it on, signing in also asks for a code from an authenticator app on your phone, so a stolen password is not enough.') }}</p>
+<form class="auth-form" method="post" action="{{ url('account.security.begin') }}">
+{{ csrf() }}
+<p>
+<label for="begin-password">{{ t('Your password') }}</label>
+<input id="begin-password" name="password" type="password" autocomplete="current-password" required{% if form == 'begin' %} aria-invalid="true" aria-describedby="security-error"{% endif %}>
+</p>
+<p><button type="submit">{{ t('Set up the second step') }}</button></p>
+</form>
+{% else %}
+<p>{{ t('The second step is on: signing in asks for your password and a code.') }} {{ t('You have {left} recovery codes left.', {left: left}) }}</p>
+<h2>{{ t('New recovery codes') }}</h2>
+<p>{{ t('New codes replace the old ones, which then stop working.') }}</p>
+<form class="auth-form" method="post" action="{{ url('account.security.codes') }}">
+{{ csrf() }}
+<p>
+<label for="codes-password">{{ t('Your password') }}</label>
+<input id="codes-password" name="password" type="password" autocomplete="current-password" required{% if form == 'codes' %} aria-invalid="true" aria-describedby="security-error"{% endif %}>
+</p>
+<p>
+<label for="codes-code">{{ t('Code') }}</label>
+<input id="codes-code" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required{% if form == 'codes' %} aria-invalid="true" aria-describedby="security-error"{% endif %}>
+</p>
+<p><button type="submit">{{ t('Make new recovery codes') }}</button></p>
+</form>
+<h2>{{ t('Turn it off') }}</h2>
+{% if required %}
+<p>{{ t('This site requires the second step for your account, so it cannot be turned off.') }}</p>
+{% else %}
+<form class="auth-form" method="post" action="{{ url('account.security.off') }}">
+{{ csrf() }}
+<p>
+<label for="off-password">{{ t('Your password') }}</label>
+<input id="off-password" name="password" type="password" autocomplete="current-password" required{% if form == 'off' %} aria-invalid="true" aria-describedby="security-error"{% endif %}>
+</p>
+<p>
+<label for="off-code">{{ t('Code') }}</label>
+<input id="off-code" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required{% if form == 'off' %} aria-invalid="true" aria-describedby="security-error"{% endif %}>
+</p>
+<p><button type="submit">{{ t('Turn off the second step') }}</button></p>
+</form>
+{% endif %}
+{% endif %}

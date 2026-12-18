@@ -81,4 +81,9 @@ If you run PHP-FPM with `opcache.validate_timestamps=0`, reload FPM afterwards a
   3.0.1 already kept the Now list, and a plain sync stores only covers that are new to it.
 - **To the release after 3.0.2, with photos stored by Phoenix:** install PHP's `gd` extension if you want smaller
   copies for phones (the Docker image has it). Run `bin/xar media:copies <blog>` once to make them ahead of the first
-  visitor, and to correct the stored size of photos taken with the camera turned. No migration is needed.
+  visitor, and to correct the stored size of photos taken with the camera turned.
+- **To the release after 3.0.2, for the second step at sign-in:** run `composer install` (two new packages) and `bin/xar migrate`
+  (two new tables). Nobody's sign-in changes until they turn the step on at `/account/security` or you set
+  `AUTH_SECOND_STEP=admins`. Until the migration has run the step is off for everyone. Rolling the migration back
+  removes every user's step and recovery codes, and the password alone signs in again. If your assets are copied
+  rather than symlinked, run `bin/xar asset:publish` for the new styles.

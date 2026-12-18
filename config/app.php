@@ -66,6 +66,11 @@ return [
         'max_lifetime' => (int) env('SESSION_MAX_LIFETIME', 86400),
         'gc_probability' => 0.01,
     ],
+    'auth' => [
+        // A code from an authenticator app after the password: "optional" (each user decides) or "admins" (required of
+        // Administrators; one without it can only set it up after signing in with the password).
+        'second_step' => env('AUTH_SECOND_STEP', 'optional'),
+    ],
     'http' => [
         // Reverse proxies (exact IPs, comma-separated) whose X-Forwarded-For is believed. Empty: use REMOTE_ADDR only.
         'trusted_proxies' => array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', ''))))),

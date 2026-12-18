@@ -107,4 +107,16 @@ final class GrantsTest extends AuthTestCase
         self::assertEqualsCanonicalizing(['wiki.page.drafts:500', 'wiki.page.*:300'], $levels($fresh->forRoles(['Interns'])), 'a parent cycle ends');
         self::assertSame([], $fresh->forRoles(['Nobody']));
     }
+
+    public function testInheritsFollowsParents(): void
+    {
+        $grants = $this->grants($this->installed());
+        $grants->ensureRole('Deputies', 'Administrators');
+        $grants->ensureRole('Juniors', 'Deputies');
+        self::assertTrue($grants->inherits(['Administrators'], 'Administrators'));
+        self::assertTrue($grants->inherits(['Editors', 'Juniors'], 'Administrators'));
+        self::assertFalse($grants->inherits(['Editors', 'Wizards'], 'Administrators'));
+        self::assertFalse($grants->inherits(['Administrators'], 'Juniors'), 'a parent does not inherit from its child');
+        self::assertFalse($grants->inherits(['Administrators'], 'Wizards'));
+    }
 }

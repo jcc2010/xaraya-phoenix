@@ -10,6 +10,7 @@ use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use Psr\Http\Message\ResponseInterface;
 use Xaraya\Kernel\Auth\Auth;
+use Xaraya\Kernel\Auth\SecondStep\SecondStep;
 use Xaraya\Kernel\Auth\Session;
 use Xaraya\Kernel\Http\CallableHandler;
 use Xaraya\Kernel\Http\Middleware\Authenticate;
@@ -71,7 +72,7 @@ final class AuthenticateTest extends AuthTestCase
         $auth = $app->container()->get(Auth::class);
         $auth->actAs($this->user($app, 'stale'));
         $session = Session::loaded(Session::newId(), 'no-such-user', ['n' => 1], new DateTimeImmutable('now', new DateTimeZone('UTC')));
-        $middleware = new Authenticate($auth, $this->users($app));
+        $middleware = new Authenticate($auth, $this->users($app), $app->container()->get(SecondStep::class));
         $seen = null;
         $middleware->process(
             (new ServerRequest('GET', '/'))->withAttribute(Session::class, $session),

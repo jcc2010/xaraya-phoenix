@@ -61,7 +61,7 @@ final class SessionStore
         }
         $replaced = $session->replaced();
         // A plain regenerate() of a session ended elsewhere must not carry it over to a new id. A login may: it
-        // is a new authentication (and login() clears createdAt).
+        // is a new authentication (and login() and restart() clear createdAt).
         if ($replaced !== null && $this->db->delete('sessions', ['id' => $replaced]) === 0 && $session->createdAt() !== null) {
             return false;
         }

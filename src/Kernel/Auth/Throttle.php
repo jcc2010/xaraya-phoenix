@@ -72,6 +72,12 @@ final class Throttle
         return str_starts_with($state, '23');
     }
 
+    /** Takes one hit back: an attempt that turned out not to count. */
+    public function undo(string $key): void
+    {
+        $this->db->query('UPDATE {throttle} SET hits = hits - 1 WHERE ' . $this->db->ident('key') . ' = ? AND hits > 0', [hash('sha256', $key)]);
+    }
+
     public function clear(string $key): void
     {
         $this->db->delete('throttle', ['key' => hash('sha256', $key)]);

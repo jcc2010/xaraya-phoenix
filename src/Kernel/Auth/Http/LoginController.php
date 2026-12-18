@@ -9,6 +9,8 @@ use DateTimeZone;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Xaraya\Kernel\Auth\SecondStep\PendingLogin;
+use Xaraya\Kernel\Auth\SecondStep\SecondStep;
 use Xaraya\Kernel\Auth\Session;
 use Xaraya\Kernel\Auth\Throttle;
 use Xaraya\Kernel\Auth\UserRepository;
@@ -22,6 +24,9 @@ use Xaraya\Kernel\View\Page;
  * share one counter; else the lower-cased login): after 5 failures in 15 minutes that pair is locked out, and the
  * password is not checked. Every failure shows the same message, and every unlocked attempt costs exactly one
  * password check, so neither the page nor its timing tells an unknown login from a wrong password.
+ *
+ * An account with the second step on, or one that must set it up, is not signed in here: PendingLogin remembers the
+ * password, and SecondStepController or AccountSecurityController finishes.
  */
 final class LoginController extends Controller
 {
@@ -30,18 +35,25 @@ final class LoginController extends Controller
     public const FAILED = 'The handle, email or password is wrong.';
     public const LOCKED = 'Too many failed attempts. Try again in {minutes} minutes.';
     public const RESET = 'Your password has been changed. Log in with the new one.';
+    public const EXPIRED = 'That took too long, or your account changed. Log in again.';
 
     public function __construct(
         private readonly UserRepository $users,
         private readonly Throttle $throttle,
         private readonly ClientIp $ip,
+        private readonly SecondStep $steps,
+        private readonly PendingLogin $pending,
     ) {}
 
     public function show(ServerRequestInterface $request): Page
     {
         parse_str($request->getUri()->getQuery(), $query);
 
-        return $this->form(self::safeNext($query['next'] ?? null), '', notice: ($query['reset'] ?? null) === '1' ? self::RESET : null);
+        return $this->form(self::safeNext($query['next'] ?? null), '', notice: match (true) {
+            ($query['reset'] ?? null) === '1' => self::RESET,
+            ($query['expired'] ?? null) === '1' => self::EXPIRED,
+            default => null,
+        });
     }
 
     public function login(ServerRequestInterface $request): ResponseInterface|Page
@@ -72,7 +84,14 @@ final class LoginController extends Controller
             return $this->form($next, $login, self::FAILED, status: 422);
         }
         $this->throttle->clear($key);
-        self::session($request)->login($user->id);
+        $session = self::session($request);
+        $setup = $this->steps->mustSetUp($user);
+        if ($setup || $this->steps->isOn($user)) {
+            $this->pending->start($session, $user, $next, $setup, $now);
+
+            return $this->redirect($setup ? '/account/security/setup' : '/login/code', 303);
+        }
+        $session->login($user->id);
         $this->users->recordLogin($user, $now);
 
         return $this->redirect($next, 303);
