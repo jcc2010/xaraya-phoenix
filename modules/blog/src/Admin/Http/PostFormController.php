@@ -268,7 +268,9 @@ final class PostFormController extends Controller
     /** The post as its page would show it, sanitised without the cache (the HTML is not saved). */
     private function preview(Blog $blog, Post $post): PostView
     {
-        return $this->views->make($blog, $post, $this->media->map($blog, [$post]), cached: false);
+        $media = $this->media->map($blog, [$post]);
+
+        return $this->views->make($blog, $post, $media, cached: false, pictures: $this->media->pictures([$post], $media));
     }
 
     /** @param array<array-key, mixed> $body */

@@ -96,6 +96,10 @@ final class PostTemplatesTest extends BlogTestCase
         self::assertStringNotContainsString('post-content', $photo);
         $single = $this->both(PostViews::make(['kind' => 'photo', 'images' => [['url' => 'https://cdn.test/a.jpg', 'width' => 8, 'height' => 6]]]), false);
         self::assertStringContainsString('<figure class="post-photo"><img src="https://cdn.test/a.jpg" alt="" loading="lazy" referrerpolicy="no-referrer" width="8" height="6"></figure>', $single);
+        $sized = ['url' => 'https://cdn.test/a.jpg', 'width' => 8, 'height' => 6, 'srcset' => '/b.jpg 4w, /"c.jpg 6w'];
+        $attributes = '<img src="https://cdn.test/a.jpg" alt="" loading="lazy" referrerpolicy="no-referrer" width="8" height="6" srcset="/b.jpg 4w, /&quot;c.jpg 6w" sizes="';
+        self::assertStringContainsString($attributes . '(min-width: 72rem) 50rem, (min-width: 60rem) calc(100vw - 22rem), calc(100vw - 2rem)">', $this->both(PostViews::make(['kind' => 'photo', 'images' => [$sized]]), false));
+        self::assertStringContainsString($attributes . '(min-width: 24rem) 20rem, calc(100vw - 2rem)">', $this->both(PostViews::make(['kind' => 'photo', 'images' => [$sized, $sized]]), false));
         $fallback = $this->both(PostViews::make(['kind' => 'photo', 'image' => 'https://cdn.test/only.jpg']), false);
         self::assertStringContainsString('<figure class="post-photo"><img src="https://cdn.test/only.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"></figure>', $fallback);
 

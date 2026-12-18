@@ -53,7 +53,7 @@ on any other host you need HTTPS to sign in.
 You need:
 
 - PHP 8.3 or later with the `pdo`, `mbstring`, `json`, `dom` and `fileinfo` extensions, plus `pdo_sqlite`,
-  `pdo_mysql` or `pdo_pgsql` for your database.
+  `pdo_mysql` or `pdo_pgsql` for your database. With `gd` as well, photo posts offer smaller copies to small screens.
 - SQLite (the default), MySQL 8 or MariaDB 10.6+ (utf8mb4), or Postgres 14+.
 - Composer.
 

@@ -55,7 +55,10 @@ final class BlogPagesController extends Controller
         if ($before === null && $blog->pinnedItemId !== null) {
             // A pinned post that is deleted, scheduled or unknown is simply not shown.
             $post = $this->posts->findLiveByItemId($blog->id, $blog->pinnedItemId, $now);
-            $pinned = $post === null ? null : $this->factory->make($blog, $post, $this->media->map($blog, [$post]), true);
+            if ($post !== null) {
+                $media = $this->media->map($blog, [$post]);
+                $pinned = $this->factory->make($blog, $post, $media, true, pictures: $this->media->pictures([$post], $media));
+            }
         }
 
         return $this->pages->page(
@@ -116,9 +119,10 @@ final class BlogPagesController extends Controller
             $next = $this->urls->generate($routeName, $route + ['before' => Cursor::encode($last->datePublished, $last->id)]);
         }
         $media = $this->media->map($blog, $page);
+        $pictures = $this->media->pictures($page, $media);
 
         return [
-            array_map(fn(Post $post): PostView => $this->factory->make($blog, $post, $media), $page),
+            array_map(fn(Post $post): PostView => $this->factory->make($blog, $post, $media, pictures: $pictures), $page),
             [
                 'prev' => $before === null ? null : $this->urls->generate($routeName, $route),
                 'next' => $next,

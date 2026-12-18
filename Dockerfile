@@ -3,8 +3,9 @@
 FROM php:8.4-apache
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libpq-dev sqlite3 unzip \
-    && docker-php-ext-install -j"$(nproc)" pdo_mysql pdo_pgsql opcache \
+    && apt-get install -y --no-install-recommends libjpeg62-turbo-dev libpng-dev libpq-dev libwebp-dev sqlite3 unzip \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install -j"$(nproc)" gd pdo_mysql pdo_pgsql opcache \
     && rm -rf /var/lib/apt/lists/* \
     && a2enmod headers \
     && echo 'ServerTokens Prod' > /etc/apache2/conf-available/phoenix-security.conf \

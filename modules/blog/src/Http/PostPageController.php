@@ -34,7 +34,8 @@ final class PostPageController extends Controller
             throw new NotFound();
         }
         $blog = $this->blogs->findById($post->blogId) ?? throw new NotFound();
-        $view = $this->factory->make($blog, $post, $this->media->map($blog, [$post]));
+        $media = $this->media->map($blog, [$post]);
+        $view = $this->factory->make($blog, $post, $media, pictures: $this->media->pictures([$post], $media));
         [$older, $newer] = $this->posts->neighbours($post, $now);
 
         return $this->pages->page(

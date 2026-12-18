@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Photo and gallery posts offer smaller copies (480, 960 and 1600 px wide) of the images Phoenix stores, through
+  `srcset`, so a phone downloads less. Copies are made on first request and kept in `var/copies`;
+  `bin/xar media:copies <blog>` makes them ahead of time. They need PHP's `gd` extension, now in the Docker image;
+  without it, and for GIF, AVIF and animated images, pages show the original. Copies carry the colour profile but no
+  EXIF, so no location. Feeds are unchanged.
+- The stored size of a new photo is the one it is shown at, also when the camera was turned. `media:copies` corrects
+  older ones.
+
 ## 3.0.2 *Cyclops* (2026-12-14)
 
 A patch release: an Athena mirror shows the source's Now list.

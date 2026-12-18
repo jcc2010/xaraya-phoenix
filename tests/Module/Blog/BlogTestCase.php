@@ -26,6 +26,7 @@ abstract class BlogTestCase extends AppTestCase
         return $this->boot([dirname(__DIR__, 3) . '/modules'], [
             'blog.locks' => $this->tmp . '/locks',
             'blog.uploads' => $this->tmp . '/uploads',
+            'blog.copies' => $this->tmp . '/copies',
             ...$overrides,
         ]);
     }

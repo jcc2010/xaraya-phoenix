@@ -146,8 +146,8 @@ final class PostViewFactoryTest extends AppTestCase
         ]), $media);
         self::assertSame('http://xar.test/media/01m3t19wn8reaww81zg1m47ta1.jpg', $view->image);
         self::assertSame([
-            ['url' => 'http://xar.test/media/01m3t19wn8reaww81zg1m47ta1.jpg', 'width' => 800, 'height' => 600],
-            ['url' => 'https://cdn.test/b.jpg', 'width' => null, 'height' => null],
+            ['url' => 'http://xar.test/media/01m3t19wn8reaww81zg1m47ta1.jpg', 'width' => 800, 'height' => 600, 'srcset' => null],
+            ['url' => 'https://cdn.test/b.jpg', 'width' => null, 'height' => null, 'srcset' => null],
         ], $view->images);
         self::assertSame([
             'show' => 'Show',

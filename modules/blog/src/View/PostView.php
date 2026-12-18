@@ -13,7 +13,7 @@ final class PostView
     /**
      * @param list<array{name: string, slug: string, url: string}> $tags
      * @param array{name: string, url: ?string}|null $source
-     * @param list<array{url: string, width: ?int, height: ?int}> $images
+     * @param list<array{url: string, width: ?int, height: ?int, srcset?: ?string}> $images
      * @param array{provider: string, id: string, thumbnail: ?string, watchUrl: string}|null $video
      * @param array{show: ?string, episode: ?string, durationDisplay: ?string, audioUrl: ?string, cover: ?string}|null $podcast
      * @param array{channel: ?string, durationDisplay: ?string}|null $song

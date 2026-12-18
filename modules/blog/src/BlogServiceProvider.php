@@ -14,6 +14,7 @@ use Xaraya\Kernel\Db\Connection;
 use Xaraya\Kernel\Routing\UrlGenerator;
 use Xaraya\Kernel\Support\HtmlSanitizer;
 use Xaraya\Module\Blog\Feed\ItemSerializer;
+use Xaraya\Module\Blog\Media\ImageCopies;
 use Xaraya\Module\Blog\Media\MediaStore;
 use Xaraya\Module\Blog\Search\LikeSearchIndex;
 use Xaraya\Module\Blog\Search\SearchIndex;
@@ -40,6 +41,11 @@ final class BlogServiceProvider implements ServiceProvider
             $c->get(HttpFetcher::class),
             $c->get(LoggerInterface::class),
             (string) $c->get(Config::class)->get('blog.uploads', $c->get(App::class)->path('var/uploads')),
+        ));
+        $container->set(ImageCopies::class, static fn(Container $c): ImageCopies => new ImageCopies(
+            (string) $c->get(Config::class)->get('blog.uploads', $c->get(App::class)->path('var/uploads')),
+            (string) $c->get(Config::class)->get('blog.copies', $c->get(App::class)->path('var/copies')),
+            $c->get(LoggerInterface::class),
         ));
         $container->set(SearchIndex::class, static fn(Container $c): SearchIndex => $c->get(LikeSearchIndex::class));
         $container->set(PostViewFactory::class, static fn(Container $c): PostViewFactory => new PostViewFactory(

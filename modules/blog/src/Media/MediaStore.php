@@ -137,6 +137,49 @@ final class MediaStore
     }
 
     /**
+     * @param list<string> $ids
+     * @return array<string, array<string, mixed>> id => media row
+     */
+    public function findMany(array $ids): array
+    {
+        $out = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            foreach ($this->db->select('media')->whereIn('id', $chunk)->all() as $row) {
+                $out[(string) $row['id']] = $row;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return list<array<string, mixed>> up to $limit image rows of a blog with an id after $after, by id */
+    public function imagesAfter(int $blogId, string $after, int $limit): array
+    {
+        $types = array_values(array_filter(array_keys(self::TYPES), static fn(string $mime): bool => str_starts_with($mime, 'image/')));
+
+        return $this->db->select('media')->where('blog_id', '=', $blogId)->where('id', '>', $after)
+            ->whereIn('mime', $types)->orderBy('id')->limit($limit)->all();
+    }
+
+    /**
+     * Measures a JPEG again: 3.0.2 and earlier stored a photo taken upright with its width and height swapped.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed> the row, updated if its size was wrong
+     */
+    public function correctSize(array $row): array
+    {
+        $bytes = $row['mime'] === 'image/jpeg' ? @file_get_contents($this->absolutePath($row)) : false;
+        [$width, $height] = $bytes === false ? [null, null] : self::dimensions($bytes);
+        if ($width === null || ($width === (int) $row['width'] && $height === (int) $row['height'])) {
+            return $row;
+        }
+        $this->db->update('media', ['width' => $width, 'height' => $height], ['id' => $row['id']]);
+
+        return ['width' => $width, 'height' => $height] + $row;
+    }
+
+    /**
      * @param list<string> $urls
      * @return array<string, array{id: string, ext: string}> source URL => media
      */
@@ -205,11 +248,9 @@ final class MediaStore
         }
     }
 
-    /** @return array{0: ?int, 1: ?int} */
+    /** @return array{0: ?int, 1: ?int} the size a browser shows the image at */
     private static function dimensions(string $bytes): array
     {
-        $info = @getimagesizefromstring($bytes);
-
-        return $info === false ? [null, null] : [(int) $info[0], (int) $info[1]];
+        return ImageFile::read($bytes)?->displaySize() ?? [null, null];
     }
 }
