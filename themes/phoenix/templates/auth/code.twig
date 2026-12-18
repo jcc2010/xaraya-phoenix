@@ -1,0 +1,14 @@
+<h1>{{ t('Enter your code') }}</h1>
+{% if error %}
+<p class="form-error" id="code-error" role="alert">{{ t(error, {minutes: minutes}) }}</p>
+{% endif %}
+<form class="auth-form" method="post" action="{{ url('auth.code.submit') }}">
+{{ csrf() }}
+<p>
+<label for="code">{{ t('Code') }}</label>
+<input id="code" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required autofocus{% if error %} aria-invalid="true"{% endif %} aria-describedby="code-hint{{ error ? ' code-error' : '' }}">
+<span class="form-hint" id="code-hint">{{ t('The 6 digits your authenticator app shows now. Without your phone, use one of your recovery codes.') }}</span>
+</p>
+<p><button type="submit">{{ t('Log in') }}</button></p>
+</form>
+<p><a href="{{ url('auth.login') }}">{{ t('Back to log in') }}</a></p>

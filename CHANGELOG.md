@@ -9,6 +9,10 @@
   EXIF, so no location. Feeds are unchanged.
 - The stored size of a new photo is the one it is shown at, also when the camera was turned. `media:copies` corrects
   older ones.
+- **A second step at sign-in.** At `/account/security` a user can turn on codes from an authenticator app, with 10
+  recovery codes for a lost phone. It is optional; `AUTH_SECOND_STEP=admins` requires it of Administrators. Wrong
+  codes are limited per account and mailed to its owner, and `bin/xar user:second-step <handle> --off` lets someone
+  locked out back in. Needs `composer install` and `bin/xar migrate`.
 
 ## 3.0.2 *Cyclops* (2026-12-14)
 

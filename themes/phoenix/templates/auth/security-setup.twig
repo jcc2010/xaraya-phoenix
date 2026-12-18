@@ -1,0 +1,19 @@
+<h1>{{ t('Set up the second step') }}</h1>
+{% if required %}
+<p>{{ t('This site requires a second step for your account. Set it up to finish logging in.') }}</p>
+{% endif %}
+{% if error %}
+<p class="form-error" id="code-error" role="alert">{{ t(error) }}</p>
+{% endif %}
+<p>{{ t('Scan this picture with an authenticator app. Most password managers have one built in.') }}</p>
+<p><img class="setup-qr" src="{{ qr }}" width="240" height="240" alt="{{ t('QR code holding the key below') }}"></p>
+<p>{{ t('Or type this key into the app:') }} <code class="setup-key">{{ key }}</code></p>
+<form class="auth-form" method="post" action="{{ url('account.security.setup.submit') }}">
+{{ csrf() }}
+<p>
+<label for="code">{{ t('Code') }}</label>
+<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required{% if error %} aria-invalid="true"{% endif %} aria-describedby="code-hint{{ error ? ' code-error' : '' }}">
+<span class="form-hint" id="code-hint">{{ t('The 6 digits the app shows now.') }}</span>
+</p>
+<p><button type="submit">{{ t('Turn on the second step') }}</button></p>
+</form>

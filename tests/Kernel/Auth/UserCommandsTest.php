@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Xaraya\Kernel\Auth\PasswordResets;
 use Xaraya\Tests\Support\AuthTestCase;
 use Xaraya\Tests\Support\Browser;
+use Xaraya\Tests\Support\Codes;
 
 final class UserCommandsTest extends AuthTestCase
 {
@@ -164,5 +165,27 @@ final class UserCommandsTest extends AuthTestCase
         $nonl = $this->users($app)->findByHandle('nonl');
         self::assertNotNull($nonl);
         self::assertTrue($this->users($app)->verifyPassword($nonl, 'no newline  '));
+    }
+
+    public function testSecondStepShowsItsStateAndTurnsItOff(): void
+    {
+        $app = $this->probeApp();
+        $ada = $this->user($app, 'ada', ['Administrators']);
+        self::assertSame([0, "The second step is off for 'ada'.\n", ''], $this->xar($app, ['user:second-step', 'ada']));
+        $codes = Codes::turnOn($app, $ada, new DateTimeImmutable('-1 hour'))['codes'];
+        self::assertSame([0, "The second step is on for 'ada', with 10 recovery codes left.\n", ''], $this->xar($app, ['user:second-step', 'ada']));
+        $browser = new Browser($app);
+        $browser->login('ada', self::PASSWORD);
+        $browser->get('/login/code');
+        $browser->post('/login/code', ['code' => $codes[0]]);
+
+        self::assertSame([0, "Turned the second step off for 'ada' and ended 1 session(s).\n", ''], $this->xar($app, ['user:second-step', 'ada', '--off']));
+        self::assertNull(json_decode((string) $browser->get('/probe/whoami')->getBody(), true)['user']);
+        self::assertSame('/', $browser->login('ada', self::PASSWORD)->getHeaderLine('Location'), 'the password alone signs in again');
+
+        [$code, , $err] = $this->xar($app, ['user:second-step', 'nobody', '--off']);
+        self::assertSame(1, $code);
+        self::assertStringContainsString("Unknown user 'nobody'", $err);
+        self::assertSame(1, $this->xar($app, ['user:second-step'])[0]);
     }
 }

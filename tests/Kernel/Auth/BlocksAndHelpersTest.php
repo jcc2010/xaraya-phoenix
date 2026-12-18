@@ -72,7 +72,7 @@ final class BlocksAndHelpersTest extends AuthTestCase
         $browser->login('ada', self::PASSWORD);
         $browser->get('/');
         $html = Html::normalize((string) preg_replace('/value="[A-Za-z0-9_-]{43}"/', 'value="T"', $browser->body()));
-        self::assertStringContainsString('<p>Signed in as Ada</p><form class="logout-form" method="post" action="/logout"><input type="hidden" name="_csrf" value="T"><button type="submit">Log out</button></form>', $html);
+        self::assertStringContainsString('<p>Signed in as Ada</p><p><a href="/account/security">Sign-in security</a></p><form class="logout-form" method="post" action="/logout"><input type="hidden" name="_csrf" value="T"><button type="submit">Log out</button></form>', $html);
         self::assertSame(303, $browser->post('/logout')->getStatusCode(), 'the block\'s form logs out');
         self::assertStringContainsString('>Log in</a>', $browser->get('/')->getBody()->__toString());
     }

@@ -10,6 +10,8 @@ use Xaraya\Kernel\Auth\UserRepository;
 use Xaraya\Kernel\Cli\Application;
 use Xaraya\Kernel\Cli\Output;
 use Xaraya\Kernel\Db\Connection;
+use Xaraya\Kernel\Mail\Mailer;
+use Xaraya\Kernel\Mail\MemoryMailer;
 use Xaraya\Kernel\Module\ModuleRegistry;
 
 /** Boots the app with the phoenix theme and cheap password hashes; installed() also runs the kernel migrations. */
@@ -89,6 +91,15 @@ abstract class AuthTestCase extends AppTestCase
     protected function db(App $app): Connection
     {
         return $app->container()->get(Connection::class);
+    }
+
+    /** The app's mailer, when mail.driver is "memory". */
+    protected static function mailer(App $app): MemoryMailer
+    {
+        $mailer = $app->container()->get(Mailer::class);
+        self::assertInstanceOf(MemoryMailer::class, $mailer);
+
+        return $mailer;
     }
 
     /** @param list<string> $roles */

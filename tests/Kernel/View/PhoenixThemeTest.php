@@ -66,7 +66,10 @@ final class PhoenixThemeTest extends AppTestCase
         }
         sort($names['php']);
         sort($names['twig']);
-        self::assertSame(['auth/forgot', 'auth/login', 'auth/reset', 'block', 'error/404', 'error/default', 'home', 'layout'], $names['php']);
+        self::assertSame([
+            'auth/code', 'auth/forgot', 'auth/login', 'auth/reset', 'auth/security', 'auth/security-codes', 'auth/security-setup',
+            'block', 'error/404', 'error/default', 'home', 'layout',
+        ], $names['php']);
         self::assertSame($names['php'], $names['twig']);
     }
 

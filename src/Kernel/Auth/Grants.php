@@ -94,7 +94,7 @@ final class Grants
     }
 
     /**
-     * The grants of these roles and of all their ancestors. A parent cycle is cut at the first role seen twice.
+     * The grants of these roles and of all their ancestors.
      *
      * @param list<string> $roleNames
      * @return list<array{module: string, component: string, instance: string, level: int}>
@@ -104,6 +104,40 @@ final class Grants
         if (!$this->db->hasTable('grants')) {
             return [];
         }
+        $ids = $this->withAncestors($roleNames);
+        if ($ids === []) {
+            return [];
+        }
+        $rows = $this->db->select('grants')->columns('module', 'component', 'instance', 'level')->whereIn('role_id', $ids)->all();
+
+        return array_map(static fn(array $row): array => [
+            'module' => (string) $row['module'],
+            'component' => (string) $row['component'],
+            'instance' => (string) $row['instance'],
+            'level' => (int) $row['level'],
+        ], $rows);
+    }
+
+    /**
+     * Whether one of these roles is $ancestor or has it above it.
+     *
+     * @param list<string> $roleNames
+     */
+    public function inherits(array $roleNames, string $ancestor): bool
+    {
+        $id = $this->roles()[$ancestor]['id'] ?? null;
+
+        return $id !== null && in_array($id, $this->withAncestors($roleNames), true);
+    }
+
+    /**
+     * The ids of these roles and of all their ancestors. A parent cycle is cut at the first role seen twice.
+     *
+     * @param list<string> $roleNames
+     * @return list<int>
+     */
+    private function withAncestors(array $roleNames): array
+    {
         $roles = $this->roles();
         $byId = [];
         foreach ($roles as $role) {
@@ -115,17 +149,8 @@ final class Grants
                 $ids[$id] = true;
             }
         }
-        if ($ids === []) {
-            return [];
-        }
-        $rows = $this->db->select('grants')->columns('module', 'component', 'instance', 'level')->whereIn('role_id', array_keys($ids))->all();
 
-        return array_map(static fn(array $row): array => [
-            'module' => (string) $row['module'],
-            'component' => (string) $row['component'],
-            'instance' => (string) $row['instance'],
-            'level' => (int) $row['level'],
-        ], $rows);
+        return array_keys($ids);
     }
 
     /** A module, component or instance: "*", "own", an item id, or a lower-case name. */

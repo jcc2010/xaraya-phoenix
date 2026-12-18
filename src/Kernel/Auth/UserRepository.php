@@ -149,6 +149,12 @@ final class UserRepository
         ($this->verify)($password, $dummy[$key]);
     }
 
+    /** Changes whenever the password does; tells nothing about it. */
+    public function passwordMark(User $user): string
+    {
+        return hash('sha256', (string) $this->db->fetchValue('SELECT password_hash FROM {users} WHERE id = ?', [$user->id]));
+    }
+
     public function setPassword(User $user, #[SensitiveParameter] string $password): void
     {
         self::checkPassword($password);

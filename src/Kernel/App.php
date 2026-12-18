@@ -17,6 +17,8 @@ use Xaraya\Kernel\Auth\Access;
 use Xaraya\Kernel\Auth\Auth;
 use Xaraya\Kernel\Auth\Grants;
 use Xaraya\Kernel\Auth\Http\AuthRoutes;
+use Xaraya\Kernel\Auth\SecondStep\LimitMail;
+use Xaraya\Kernel\Auth\SecondStep\SecondStep;
 use Xaraya\Kernel\Auth\SessionStore;
 use Xaraya\Kernel\Auth\Throttle;
 use Xaraya\Kernel\Auth\UserRepository;
@@ -145,6 +147,16 @@ final class App
             (array) $config->get('auth.password_options', []),
         ));
         $c->set(Throttle::class, static fn(Container $c): Throttle => new Throttle($c->get(Connection::class)));
+        $c->set(SecondStep::class, static fn(Container $c): SecondStep => new SecondStep(
+            $c->get(Connection::class),
+            $c->get(UserRepository::class),
+            $c->get(Grants::class),
+            $c->get(Throttle::class),
+            $c->get(LoggerInterface::class),
+            static fn(): LimitMail => $c->get(LimitMail::class),
+            (string) $config->get('app.name', 'Xaraya Phoenix'),
+            (string) $config->get('auth.second_step', ''),
+        ));
         $c->set(ClientIp::class, fn(): ClientIp => new ClientIp(array_values(array_filter((array) $config->get('http.trusted_proxies', []), 'is_string'))));
         $c->set(Mailer::class, function () use ($config): Mailer {
             $from = $config->get('mail.from');

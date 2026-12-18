@@ -157,4 +157,19 @@ final class ThrottleTest extends AuthTestCase
             }
         }
     }
+
+    public function testUndoTakesOneHitBack(): void
+    {
+        $throttle = $this->installed()->container()->get(Throttle::class);
+        $now = new DateTimeImmutable('2026-10-21 12:00:00 UTC');
+        $throttle->undo('k');
+        $throttle->hit('k', 900, $now);
+        $throttle->hit('k', 900, $now);
+        $throttle->undo('k');
+        self::assertSame(2, $throttle->hit('k', 900, $now));
+        $throttle->undo('k');
+        $throttle->undo('k');
+        $throttle->undo('k');
+        self::assertSame(1, $throttle->hit('k', 900, $now), 'never below zero');
+    }
 }

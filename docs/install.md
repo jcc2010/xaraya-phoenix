@@ -34,6 +34,9 @@ All configuration comes from environment variables in `compose.yaml`. The keys a
 `APP_URL`, `DB_DSN`, `MAIL_DRIVER`, `MAIL_HOST` and so on. **Set `APP_URL` to the address people will use.** Feeds,
 media links and password-reset emails are built from it.
 
+To protect your account with a code from your phone as well as the password, open `/account/security` after signing in.
+`AUTH_SECOND_STEP=admins` then makes that a must for every administrator.
+
 Run `bin/xar` commands as the web user inside the container:
 
 ```sh

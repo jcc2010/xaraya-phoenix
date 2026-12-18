@@ -12,7 +12,6 @@ use Xaraya\Kernel\App;
 use Xaraya\Kernel\Auth\PasswordResets;
 use Xaraya\Kernel\Mail\Mailer;
 use Xaraya\Kernel\Mail\MailException;
-use Xaraya\Kernel\Mail\MemoryMailer;
 use Xaraya\Kernel\Mail\Message;
 use Xaraya\Tests\Support\AuthTestCase;
 use Xaraya\Tests\Support\Browser;
@@ -24,14 +23,6 @@ final class PasswordResetTest extends AuthTestCase
     private function mailApp(array $overrides = []): App
     {
         return $this->probeApp(['mail.driver' => 'memory', ...$overrides]);
-    }
-
-    private function mailer(App $app): MemoryMailer
-    {
-        $mailer = $app->container()->get(Mailer::class);
-        self::assertInstanceOf(MemoryMailer::class, $mailer);
-
-        return $mailer;
     }
 
     private function ask(App $app, string $email, string $ip = '203.0.113.7'): Browser

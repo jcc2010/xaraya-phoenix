@@ -1,0 +1,11 @@
+<h1>{{ t('Your recovery codes') }}</h1>
+{% if turnedOn %}
+<p class="form-notice" role="status">{{ t('The second step is on. Your other sessions have been logged out.') }}</p>
+{% endif %}
+<p>{{ t('Save these codes now, somewhere other than your phone: this page shows them only once. Each one signs you in once, in place of a code from the app.') }}</p>
+<ul class="recovery-codes">
+{% for code in codes %}
+<li><code>{{ code }}</code></li>
+{% endfor %}
+</ul>
+<p><a href="{{ next }}">{{ t('I have saved them, continue') }}</a></p>
