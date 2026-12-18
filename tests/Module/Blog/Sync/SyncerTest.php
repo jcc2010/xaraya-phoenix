@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xaraya\Tests\Module\Blog\Sync;
 
+use DateTimeImmutable;
 use LogicException;
 use RuntimeException;
 use Xaraya\Kernel\App;
@@ -14,6 +15,7 @@ use Xaraya\Module\Blog\Blog;
 use Xaraya\Module\Blog\Post\PostRepository;
 use Xaraya\Module\Blog\Source\FetchResult;
 use Xaraya\Module\Blog\Source\HttpFetcher;
+use Xaraya\Module\Blog\Source\StreamFetcher;
 use Xaraya\Module\Blog\Sync\Syncer;
 use Xaraya\Module\Blog\Sync\SyncLock;
 use Xaraya\Tests\Module\Blog\BlogTestCase;
@@ -356,5 +358,55 @@ final class SyncerTest extends BlogTestCase
         $native = $this->blogs($this->app)->create(['handle' => 'native', 'mode' => 'native'], $this->now());
         $this->expectException(LogicException::class);
         $this->syncer(new FixtureFetcher())->sync($native, false, $this->now());
+    }
+
+    /** Over a real socket: RFC 9110 lets a 304 carry the Content-Length a 200 would have had. */
+    public function testA304WithContentLengthIsNotModifiedAndUpdatesLastSyncedAt(): void
+    {
+        $now = $this->now()->modify('+1 hour');
+        [$report, $blog, $request] = $this->syncOverSocket("HTTP/1.1 304 Not Modified\r\nETag: \"e1\"\r\nContent-Length: 4321\r\n\r\n", $now);
+
+        self::assertStringContainsString("\r\nIf-None-Match: \"e1\"\r\n", $request);
+        self::assertTrue($report->notModified);
+        self::assertTrue($report->ok());
+        self::assertSame($now->format('Y-m-d H:i:s'), $blog->lastSyncedAt);
+    }
+
+    public function testA200CutShortStillFailsTheSync(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('the connection closed after 2 of 4321 bytes');
+        $this->syncOverSocket("HTTP/1.1 200 OK\r\nETag: \"e2\"\r\nContent-Length: 4321\r\n\r\n{\"", $this->now());
+    }
+
+    /** @return array{0: \Xaraya\Module\Blog\Sync\SyncReport, 1: Blog, 2: string} the report, the blog after it, the request sent */
+    private function syncOverSocket(string $response, DateTimeImmutable $now): array
+    {
+        $dir = sys_get_temp_dir() . '/xar-sync-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        file_put_contents("{$dir}/options.json", json_encode(['mode' => 'raw', 'response' => $response, 'transcript' => "{$dir}/request.txt"]));
+        $server = proc_open(
+            [PHP_BINARY, dirname(__DIR__) . '/Source/raw-http-server.php', "{$dir}/options.json"],
+            [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']],
+            $pipes,
+        );
+        self::assertIsResource($server);
+        try {
+            $port = (int) fgets($pipes[1]);
+            self::assertGreaterThan(0, $port, 'raw-http-server.php did not start');
+            $blog = $this->blogs($this->app)->update($this->blog(), [
+                'source_url' => "http://127.0.0.1:{$port}/feed.json", 'source_etag' => '"e1"',
+            ], $now);
+            $app = $this->app();
+            $app->container()->instance(HttpFetcher::class, new StreamFetcher(allowPrivateHosts: true));
+            $report = $app->container()->get(Syncer::class)->sync($blog, false, $now);
+
+            return [$report, $this->blog(), (string) file_get_contents("{$dir}/request.txt")];
+        } finally {
+            proc_terminate($server);
+            proc_close($server);
+            array_map('unlink', glob("{$dir}/*") ?: []);
+            rmdir($dir);
+        }
     }
 }
