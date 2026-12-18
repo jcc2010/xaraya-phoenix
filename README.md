@@ -182,6 +182,11 @@ set to true in the config.
 `bin/xar blog:mode <handle> native` stops mirroring; post ids never change.
 `bin/xar media:localize <handle>` downloads a blog's remote media now and switches it to `media=local`.
 
+Photo and gallery posts offer smaller copies (480, 960 and 1600 px wide) of the JPEG, PNG and WebP images Phoenix stores,
+so a phone downloads less. A copy is made when it is first asked for and kept in `var/copies`;
+`bin/xar media:copies <handle>` makes them all ahead of time. This needs PHP's `gd` extension. Without it, and for GIFs,
+AVIFs and animated images, pages show the original. Feeds always link the original.
+
 ### Blog pages
 
 Every blog also has HTML pages in the active theme (`phoenix` by default):

@@ -25,6 +25,7 @@
     "Xaraya\\Module\\Blog\\Cli\\BlogOwnerCommand",
     "Xaraya\\Module\\Blog\\Cli\\BlogReindexCommand",
     "Xaraya\\Module\\Blog\\Cli\\BlogSyncCommand",
+    "Xaraya\\Module\\Blog\\Cli\\MediaCopiesCommand",
     "Xaraya\\Module\\Blog\\Cli\\MediaLocalizeCommand"
   ],
   "blocks": {

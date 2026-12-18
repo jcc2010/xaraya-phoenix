@@ -10,7 +10,7 @@ Everything Phoenix keeps is in two places:
   `media:localize`.
 
 Also keep a copy of `.env` (or your compose file), because it holds your settings. Caches (`var/cache`), logs
-(`var/logs`) and sync locks (`var/locks`) can be thrown away.
+(`var/logs`), sync locks (`var/locks`) and smaller image copies (`var/copies`) can be thrown away: they are made again.
 
 To copy a live SQLite database safely, use SQLite's backup command rather than `cp`. It takes a consistent snapshot
 even while the site is writing:
@@ -79,3 +79,6 @@ If you run PHP-FPM with `opcache.validate_timestamps=0`, reload FPM afterwards a
 - **To 3.0.2:** run `bin/xar asset:publish` after upgrading if your assets are copied rather than symlinked, so
   the Now band's styles in `blog.css` are served. With local media, run `bin/xar media:localize <blog>` once:
   3.0.1 already kept the Now list, and a plain sync stores only covers that are new to it.
+- **To the release after 3.0.2, with photos stored by Phoenix:** install PHP's `gd` extension if you want smaller
+  copies for phones (the Docker image has it). Run `bin/xar media:copies <blog>` once to make them ahead of the first
+  visitor, and to correct the stored size of photos taken with the camera turned. No migration is needed.

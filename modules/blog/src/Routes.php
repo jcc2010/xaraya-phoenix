@@ -18,6 +18,7 @@ use Xaraya\Module\Blog\Http\PostController;
 use Xaraya\Module\Blog\Http\PostPageController;
 use Xaraya\Module\Blog\Http\SearchController;
 use Xaraya\Module\Blog\Http\TagsController;
+use Xaraya\Module\Blog\Media\ImageCopies;
 
 final class Routes implements RouteProvider
 {
@@ -34,6 +35,7 @@ final class Routes implements RouteProvider
         $routes->get('/s/{id:[0-9a-hjkmnp-tv-z]{26}}.json', [PostController::class, 'show'], 'blog.post.json')
             ->middleware('cors', 'conditional');
         $routes->get('/media/{id:[0-9a-hjkmnp-tv-z]{26}}.{ext:[a-z0-9]{2,5}}', [MediaController::class, 'show'], 'blog.media');
+        $routes->get('/media/' . self::ID . '-{width:' . implode('|', ImageCopies::WIDTHS) . '}.{ext:[a-z0-9]{2,5}}', [MediaController::class, 'copy'], 'blog.media.copy');
 
         AdminRoutes::define($routes);
 

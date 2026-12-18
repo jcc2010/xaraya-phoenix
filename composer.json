@@ -23,6 +23,7 @@
         "twig/twig": "^3.14"
     },
     "suggest": {
+        "ext-gd": "Make smaller copies of stored photos, so phones download less",
         "twig/twig": "Render .twig templates with the Twig engine"
     },
     "autoload": {

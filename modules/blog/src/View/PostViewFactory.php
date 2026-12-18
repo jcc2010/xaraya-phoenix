@@ -38,8 +38,9 @@ final class PostViewFactory
      * @param array<string, string> $media source media URL => local URL, from MediaUrls::map()
      * @param bool $pinned true only for the card in the home page's pinned section; every other card is plain
      * @param bool $cached false sanitises without reading or writing the cache (the admin preview of unsaved HTML)
+     * @param array<string, array{srcset: string, width: int, height: int}> $pictures from MediaUrls::pictures()
      */
-    public function make(Blog $blog, Post $post, array $media = [], bool $pinned = false, bool $cached = true): PostView
+    public function make(Blog $blog, Post $post, array $media = [], bool $pinned = false, bool $cached = true, array $pictures = []): PostView
     {
         $doc = $post->doc;
         $athenana = self::map($doc, '_athenana');
@@ -76,7 +77,7 @@ final class PostViewFactory
             source: $sourceName === null ? null : ['name' => $sourceName, 'url' => self::safe(self::str($source, 'url'))],
             quote: $quote,
             commentHtml: $commentHtml === '' ? null : $commentHtml,
-            images: self::images($athenana, $local),
+            images: self::images($post, $athenana, $local, $pictures),
             video: self::video(self::map($doc, '_video'), $local),
             podcast: self::podcast(self::map($athenana, 'podcast'), $local),
             song: self::song(self::map($athenana, 'song')),
@@ -177,9 +178,10 @@ final class PostViewFactory
     /**
      * @param array<mixed> $athenana
      * @param Closure(?string): ?string $local
-     * @return list<array{url: string, width: ?int, height: ?int}>
+     * @param array<string, array{srcset: string, width: int, height: int}> $pictures
+     * @return list<array{url: string, width: ?int, height: ?int, srcset: ?string}>
      */
-    private static function images(array $athenana, Closure $local): array
+    private static function images(Post $post, array $athenana, Closure $local, array $pictures): array
     {
         $out = [];
         foreach (is_array($athenana['images'] ?? null) ? $athenana['images'] : [] as $image) {
@@ -188,11 +190,31 @@ final class PostViewFactory
             }
             $url = $local(self::str($image, 'url'));
             if ($url !== null) {
-                $out[] = ['url' => $url, 'width' => self::size($image, 'width'), 'height' => self::size($image, 'height')];
+                $out[] = self::picture($url, self::size($image, 'width'), self::size($image, 'height'), $pictures);
             }
+        }
+        $url = $local($post->image);
+        if ($out === [] && $post->kind === 'photo' && $url !== null && isset($pictures[$url])) {
+            $out[] = self::picture($url, null, null, $pictures); // a photo post with only a main image
         }
 
         return $out;
+    }
+
+    /**
+     * With a srcset the size is needed too, or `sizes` would stretch a picture smaller than its slot.
+     *
+     * @param array<string, array{srcset: string, width: int, height: int}> $pictures
+     * @return array{url: string, width: ?int, height: ?int, srcset: ?string}
+     */
+    private static function picture(string $url, ?int $width, ?int $height, array $pictures): array
+    {
+        $known = $pictures[$url] ?? null;
+        if ($known !== null && ($width === null || $height === null)) {
+            [$width, $height] = [$known['width'], $known['height']];
+        }
+
+        return ['url' => $url, 'width' => $width, 'height' => $height, 'srcset' => $known['srcset'] ?? null];
     }
 
     /**

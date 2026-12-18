@@ -17,10 +17,7 @@ final class MediaLocalizer
     public static function urls(PostRecord|Post $post): array
     {
         $doc = $post->doc;
-        $urls = [$post->image];
-        foreach (self::listAt($doc, '_athenana', 'images') as $image) {
-            $urls[] = is_array($image) ? ($image['url'] ?? null) : null;
-        }
+        $urls = self::pictures($post);
         $urls[] = self::at($doc, '_video', 'thumbnail');
         $urls[] = self::at($doc, '_athenana', 'podcast', 'cover');
         foreach (self::listAt($doc, 'attachments') as $attachment) {
@@ -31,6 +28,27 @@ final class MediaLocalizer
         if (is_string($comment)) {
             array_push($urls, ...InlineImages::sources($comment));
         }
+
+        return self::valid($urls);
+    }
+
+    /** @return list<string> the URLs of a post's main image and its gallery */
+    public static function pictures(PostRecord|Post $post): array
+    {
+        $urls = [$post->image];
+        foreach (self::listAt($post->doc, '_athenana', 'images') as $image) {
+            $urls[] = is_array($image) ? ($image['url'] ?? null) : null;
+        }
+
+        return self::valid($urls);
+    }
+
+    /**
+     * @param list<mixed> $urls
+     * @return list<string>
+     */
+    private static function valid(array $urls): array
+    {
         $valid = array_filter($urls, static fn(mixed $url): bool => is_string($url) && preg_match('#^https?://#i', $url) === 1);
 
         return array_values(array_unique($valid));

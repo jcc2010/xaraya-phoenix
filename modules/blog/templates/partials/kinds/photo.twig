@@ -2,7 +2,7 @@
 {{ render('blog::partials/extras/gallery', {images: post.images}) }}
 {% elseif post.images is not empty %}
 {% set photo = post.images|first %}
-<figure class="post-photo"><img src="{{ photo.url }}" alt="" loading="lazy" referrerpolicy="no-referrer"{% if photo.width is not null and photo.height is not null %} width="{{ photo.width }}" height="{{ photo.height }}"{% endif %}></figure>
+<figure class="post-photo"><img src="{{ photo.url }}" alt="" loading="lazy" referrerpolicy="no-referrer"{% if photo.width is not null and photo.height is not null %} width="{{ photo.width }}" height="{{ photo.height }}"{% endif %}{% if (photo.srcset ?? null) is not null %} srcset="{{ photo.srcset }}" sizes="(min-width: 72rem) 50rem, (min-width: 60rem) calc(100vw - 22rem), calc(100vw - 2rem)"{% endif %}></figure>
 {% elseif post.image is not null %}
 <figure class="post-photo"><img src="{{ post.image }}" alt="" loading="lazy" referrerpolicy="no-referrer"></figure>
 {% endif %}
