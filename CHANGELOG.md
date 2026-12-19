@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 3.1.0 *Cyclops* (2026-12-19)
+
+Smaller images for phones, and an optional second step at sign-in.
 
 - Photo and gallery posts offer smaller copies (480, 960 and 1600 px wide) of the images Phoenix stores, through
   `srcset`, so a phone downloads less. Copies are made on first request and kept in `var/copies`;
@@ -13,6 +15,8 @@
   recovery codes for a lost phone. It is optional; `AUTH_SECOND_STEP=admins` requires it of Administrators. Wrong
   codes are limited per account and mailed to its owner, and `bin/xar user:second-step <handle> --off` lets someone
   locked out back in. Needs `composer install` and `bin/xar migrate`.
+- Development dependencies: Twig 3.31.1 and symfony/filesystem 7.4.27, for their security advisories. A site that uses
+  Twig themes should update its own copy with `composer update twig/twig`.
 
 ## 3.0.2 *Cyclops* (2026-12-14)
 
