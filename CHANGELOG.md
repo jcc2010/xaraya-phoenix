@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.1.0 *Cyclops* (2026-12-19)
+## 3.1.0 *Storm* (2026-12-20)
 
 Smaller images for phones, and an optional second step at sign-in.
 
